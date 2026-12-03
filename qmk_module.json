@@ -1,0 +1,41 @@
+{
+    "module_name": "Secrets",
+    "maintainer": "jbanaszczyk",
+    "license": "BSL-1.0",
+    "features": {
+        "raw": true,
+        "send_string": true
+    },
+    "keycodes": [
+        {
+            "key": "SECRETS_PLAY_1",
+            "aliases": [
+                "SEC_1"
+            ]
+        },
+        {
+            "key": "SECRETS_PLAY_2",
+            "aliases": [
+                "SEC_2"
+            ]
+        },
+        {
+            "key": "SECRETS_PLAY_3",
+            "aliases": [
+                "SEC_3"
+            ]
+        },
+        {
+            "key": "SECRETS_PLAY_4",
+            "aliases": [
+                "SEC_4"
+            ]
+        },
+        {
+            "key": "SECRETS_ERASE_ALL",
+            "aliases": [
+                "SEC_CLR"
+            ]
+        }
+    ]
+}
