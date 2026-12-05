@@ -36,6 +36,12 @@
             "aliases": [
                 "SEC_CLR"
             ]
+        },
+        {
+            "key": "SECRETS_LOCK",
+            "aliases": [
+                "SEC_LCK"
+            ]
         }
     ]
 }
