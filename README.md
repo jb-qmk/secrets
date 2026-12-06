@@ -1,57 +1,64 @@
 # Secrets
 
-A QMK Community Module for storing and replaying short strings. Secrets are uploaded over USB Raw HID, stored in EEPROM
-and typed using dedicated keycodes. Playback works independently of the upload tool.
+**Your frequently used strings, wherever your keyboard goes.**
 
-> **Warning: a keyboard is not a password manager.** Secrets are stored in plaintext on a device with no
-> authentication. Anyone who can touch the keyboard can open a text editor, press `SECRETS_PLAY_1` and read your
-> password off the screen, unless the [password guard](#password-guard) is on. Anyone who takes the keyboard takes the
-> secrets with it: there is no encryption, and the guard does not stop anyone who reads the flash.
->
-> Do not store banking passwords, master passwords, recovery codes or anything else you cannot afford to lose. If you do
-> and money disappears from your account, that is on you. The module comes with no warranty of any kind; see the
-> license.
->
-> Before you leave the keyboard unattended, lend it, sell it or send it for repair, press `SECRETS_ERASE_ALL`. The worst
-> outcome is uploading the secrets again.
+A QMK Community Module for storing and replaying short strings directly from your keyboard.
 
-## Protection
+Tired of hardcoding strings into your keymap and recompiling firmware whenever they change? With Secrets, you can update
+them over USB, store them in the keyboard's EEPROM and recall them using dedicated keys.
 
-There are provided an additional layers of security, but there are real scenarios, when your password can be read by
-anyone with physical access to the keyboard.
+The stored values travel with your keyboard. Once uploaded, they can be used on another computer without installing any
+additional software.
 
-- lock key: `SEC_LCK` (`SECRETS_LOCK`) - activates guard on `SECRETS_PLAY_n` keys, requires typing password stored in
-  slot 1, permanent (stored in EEPROM)
-- lock key prevents upload of secrets too (secures slot 1 being overwritten)
-- erase key: `SECRETS_ERASE_ALL` (`SEC_CLR`) - immediately erases all secret slots immediately on key-down, secrets has
-  to be uploaded again
+Use it for short identifiers, frequently entered commands, access codes or other strings you would rather not type
+repeatedly.
 
-### Vulnerabilities:
+## Key features
 
-Your secrets can be read by anyone with physical access to the keyboard.
+- **Persistent storage** — four independent slots, each holding up to 26 bytes by default.
+- **Runtime provisioning** — update stored strings over USB Raw HID without rebuilding or flashing firmware.
+- **Standalone playback** — standard keyboard input through QMK Send String.
+- **Optional password guard** — require a password entered directly on the keyboard before playback.
+- **Persistent lock** — the guard survives power cycles and prevents remote modification of stored values.
+- **Write-only provisioning protocol** — no Raw HID command for retrieving stored strings or triggering playback.
+- **Emergency erase** — clear all slots with a dedicated key.
+- **Custom feedback** — integrate password entry events with status LEDs, sound or other firmware features.
+- **No VIA dependency** — a Python command-line upload tool is included.
 
-- Anyone can press SECRETS_PLAY_n if not active `SECRETS_LOCK` and read the password.
-- Anyone can dump whole EEPROM (even if `SECRETS_LOCK` is active) and find the passwords.
-- Keyboard is not vulnerable to physical attacks.
+## How it works
 
-### Guard (built-in lock)
+There are three independent activities:
 
-The module uses a simple password guard mechanism to protect the stored secrets. Once locked, a play key asks for the
-password stored in slot 1 before it types anything.
+- **Provisioning:** connect the keyboard over USB and upload strings using the supplied Python tool.
+- **Storage:** the keyboard retains the strings in EEPROM, including across power cycles.
+- **Playback:** press a dedicated key to type the selected string into the active application.
 
-## Features
+With the optional password guard enabled, playback requires entering the password stored in slot 1. Password characters
+are processed by the keyboard rather than sent as text to the host. The requested string is typed once the password
+matches.
 
-- Four independent slots, each holding up to 16 bytes.
-- Persistent storage: 69 bytes of logical EEPROM, plus QMK module metadata.
-- Optional password guard: once locked, a play key asks for the password stored in slot 1 before it types anything.
-- Write-only Raw HID protocol with an acknowledgment for successful writes.
-- Playback through QMK Send String.
-- Individual slot erasure and synchronous emergency erase of all slots.
-- Bounds checking for incoming reports and EEPROM data; printable ASCII validation before playback.
+## Important security considerations
+
+**A keyboard is not a password manager.**
+
+Secrets are stored in plaintext. The password guard controls keycode-based playback and prevents modification through
+Raw HID, but it does not encrypt the stored data or protect against physical extraction.
+
+Use this module for values whose disclosure you can tolerate. Do not store master passwords, banking credentials,
+recovery codes or other high-value secrets.
+
+Keep the emergency erase key accessible and use it before lending, selling or sending your keyboard for repair.
+Emergency erase clears logical EEPROM storage; it is not a forensic wipe of the underlying flash.
+
+See the [Security model](#security-model) section for details.
 
 ## Integration
 
 Requires QMK Community Modules API 1.1.3 or later.
+
+```bash
+git submodule add https://github.com/jb-qmk/secrets.git modules/jbanaszczyk/secrets
+```
 
 Add the module to the existing `modules` array in `keymap.json`:
 
@@ -129,21 +136,25 @@ Feedback is up to you. The module calls `secrets_guard_event_user()` on every st
 key press while the password is being entered. Call `secrets_reset()` to give up a password entry in progress, e.g. on
 idle or wake-up. Without `SECRETS_LOCK` in the keymap the guard is never turned on.
 
-### Possible setups
+### External locking
 
-#### Basic setup, not secure
+If you use an external lock, make sure that unplugging and reconnecting the keyboard does not unlock it.
+
+### Usage examples
+
+#### Direct playback
 
 1. Just add `SEC_n` keys to your keymap
 
-#### Basic setup, a bit more secure
+#### Password-guarded playback
 
 1. Add `SEC_n` keys to your keymap
 2. Add `SEC_CLR` and `SEC_LOCK` keys to your keymap up to your taste
 
-#### With dedicated keyboard password, a bit more secure
+#### Dedicated keyboard password
 
 1. Add `SEC_2`..`SEC_4` keys to your keymap
-2. Add `SEC_CLR` and `SEC_LOCK` keys to your keymap
+2. Add `SEC_CLR` and `SEC_LCK` keys to your keymap
 3. Treat slot 1 as just keyboard password, not exposed via `SEC_1` key
 
 ## Configuration
@@ -151,7 +162,7 @@ idle or wake-up. Without `SECRETS_LOCK` in the keymap the guard is never turned 
 | Option                     | Default | Meaning                                                     |
 |----------------------------|---------|-------------------------------------------------------------|
 | `SECRETS_SLOT_COUNT`       | 4       | Number of slots, fixed (see below)                          |
-| `SECRETS_MAX_LENGTH`       | 16      | Maximum secret length in bytes, 1 to 26                     |
+| `SECRETS_MAX_LENGTH`       | 26      | Maximum secret length in bytes, 1 to 26                     |
 | `SECRETS_GUARD_TIMEOUT_MS` | 10000   | Password entry gives up after this time without a key press |
 
 `SECRETS_SLOT_COUNT` and `SECRETS_MAX_LENGTH` are set in the module's `config.h`. The slot count is tied to the four
@@ -177,7 +188,7 @@ mode.
 | Keychron K1 Version 6 | `0x3434` | `0x0D10` |
 | Keychron K1 Pro       | `0x3434` | `0x0210` |
 
-You will find VID and PID in `info.json` and/or `keyboard.json`   
+You will find VID and PID in `info.json` and/or `keyboard.json`
 
 The uploader accepts `--slot` (1–4), `--vid`, `--pid`, optional `--interface`, and `--erase`. The secret is entered
 interactively with echo disabled; it is not passed as a command-line argument. A successful upload prints `OK` after
@@ -188,7 +199,7 @@ interface number is used instead. The uploader requires exactly one matching int
 
 ### Predefined values
 
-If you change `SECRETS_SLOT_COUNT` or `SECRETS_MAX_LENGTH` in `config.c` - update values in `upload.py`   
+If you change `SECRETS_SLOT_COUNT` or `SECRETS_MAX_LENGTH` in `config.h` - update values in `upload.py`
 
 ### Linux
 
@@ -290,9 +301,8 @@ firmware payload.
 |-------------|-----------------------|------------------|
 | 0–3         | `SEC1`                | `ACK1`           |
 | 4           | Slot index (0–3)      | Slot index (0–3) |
-| 5           | Payload length (0–16) | Zero             |
-| 6–21        | Payload               | Zero             |
-| 22–31       | Reserved (ignored)    | Zero             |
+| 5           | Payload length (0–26) | Zero             |
+| 6–31        | Payload               | Zero             |
 
 A zero-length upload clears the specified slot. Incorrect report sizes, magic values, slot indices and payload lengths
 are silently rejected, and so is every upload while the password guard is on. A failed storage operation also produces
@@ -303,7 +313,7 @@ No commands are provided for reading stored secrets or triggering playback over 
 
 ## Storage and validation
 
-Each EEPROM slot contains a one-byte length followed by 16 payload bytes. One byte after the slots holds the
+Each EEPROM slot contains a one-byte length followed by 26 payload bytes. One byte after the slots holds the
 password guard setting. Adding it changed the storage layout (data version 2): secrets uploaded before have to be
 uploaded again. Character content is not checked by the
 firmware on upload. Before playback, the module verifies the stored length and every byte of the declared payload. Only
