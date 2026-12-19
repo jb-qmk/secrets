@@ -169,7 +169,7 @@ If you use an external lock, make sure that unplugging and reconnecting the keyb
 `SECRETS_PLAY_*` keycodes and the build
 fails for any other value; changing it means adding keycodes in `qmk_module.json` and in `secrets.c`. A secret travels
 in a single 32-byte Raw HID report with a 6-byte header, which caps the length at 26 bytes; the build fails above that.
-Changing either value changes the EEPROM layout, so re-upload the secrets afterwards, and keep `MAX_SECRET_LENGTH` and
+Changing either value changes the EEPROM layout, so re-upload the secrets afterward, and keep `MAX_SECRET_LENGTH` and
 `SLOT_COUNT` in `upload.py` in sync.
 
 ## Upload tool
@@ -343,6 +343,6 @@ nothing, but the flash can still be read. Recommendations:
 - Keep `debug_keyboard` off on a keyboard with the console enabled: QMK then prints every keyboard report, including a
   secret being typed, to the console.
 
-Emergency erase clears logical EEPROM immediately, but it is not a forensic wipe of wear-levelled flash. EEPROM writes
+Emergency erase clears logical EEPROM immediately, but it is not a forensic wipe of wear-leveled flash. EEPROM writes
 are synchronous but are not guaranteed atomic across power loss. Changes to the QMK module storage layout may require
 re-uploading secrets.

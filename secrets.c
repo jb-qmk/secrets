@@ -22,53 +22,45 @@ typedef struct {
 
 _Static_assert(sizeof(secret_slot_t) * SECRETS_SLOT_COUNT + 1 == EECONFIG_MODULE_SECRETS_DATA_SIZE, "Invalid secrets storage size");
 // A secret travels in a single 32-byte Raw HID report, after the 6-byte header: at most 26 bytes.
-_Static_assert(SECRETS_MAX_LENGTH >= 1 && SECRETS_MAX_LENGTH <= SECRETS_REPORT_SIZE - SECRETS_PAYLOAD_OFFSET,
-               "SECRETS_MAX_LENGTH must fit a single Raw HID report (1..26)");
+_Static_assert(SECRETS_MAX_LENGTH >= 1 && SECRETS_MAX_LENGTH <= SECRETS_REPORT_SIZE - SECRETS_PAYLOAD_OFFSET, "SECRETS_MAX_LENGTH must fit a single Raw HID report (1..26)");
 
-static void wipe(void *data, size_t length) {
-    volatile uint8_t *p = data;
-    while (length--) {
+static void wipe(void* data, size_t length) {
+    volatile uint8_t* p = data;
+    while (length--)
         *p++ = 0;
-    }
 }
 
 static uint32_t slot_offset(uint8_t slot) {
     return (uint32_t)slot * sizeof(secret_slot_t);
 }
 
-static bool read_slot(uint8_t slot, secret_slot_t *value) {
-    return slot < SECRETS_SLOT_COUNT &&
-           eeconfig_read_secrets_datablock(value, slot_offset(slot), sizeof(*value)) == sizeof(*value);
+static bool read_slot(uint8_t slot, secret_slot_t* value) {
+    return slot < SECRETS_SLOT_COUNT && eeconfig_read_secrets_datablock(value, slot_offset(slot), sizeof(*value)) == sizeof(*value);
 }
 
-static bool write_slot(uint8_t slot, const secret_slot_t *value) {
+static bool write_slot(uint8_t slot, const secret_slot_t* value) {
     secret_slot_t check = {0};
-    const bool success =
-        eeconfig_update_secrets_datablock(value, slot_offset(slot), sizeof(*value)) == sizeof(*value) &&
-        read_slot(slot, &check) && memcmp(value, &check, sizeof(check)) == 0;
+    const bool success = eeconfig_update_secrets_datablock(value, slot_offset(slot), sizeof(*value)) == sizeof(*value) && read_slot(slot, &check) && memcmp(value, &check, sizeof(check)) == 0;
     wipe(&check, sizeof(check));
     return success;
 }
 
 static bool read_guard_flag(void) {
     uint8_t flag = 0;
-    return eeconfig_read_secrets_datablock(&flag, GUARD_FLAG_OFFSET, sizeof(flag)) == sizeof(flag) &&
-           flag == GUARD_FLAG_PROTECTED;
+    return eeconfig_read_secrets_datablock(&flag, GUARD_FLAG_OFFSET, sizeof(flag)) == sizeof(flag) && flag == GUARD_FLAG_PROTECTED;
 }
 
 static bool write_guard_flag(bool protected) {
-    const uint8_t flag  = protected ? GUARD_FLAG_PROTECTED : 0;
-    uint8_t       check = (uint8_t)~flag;
-    return eeconfig_update_secrets_datablock(&flag, GUARD_FLAG_OFFSET, sizeof(flag)) == sizeof(flag) &&
-           eeconfig_read_secrets_datablock(&check, GUARD_FLAG_OFFSET, sizeof(check)) == sizeof(check) && check == flag;
+    const uint8_t flag = protected ? GUARD_FLAG_PROTECTED : 0;
+    uint8_t check = (uint8_t)~flag;
+    return eeconfig_update_secrets_datablock(&flag, GUARD_FLAG_OFFSET, sizeof(flag)) == sizeof(flag) && eeconfig_read_secrets_datablock(&check, GUARD_FLAG_OFFSET, sizeof(check)) == sizeof(check) && check == flag;
 }
 
-static bool store_slot(uint8_t slot, const char *value, size_t length) {
+static bool store_slot(uint8_t slot, const char* value, size_t length) {
     secret_slot_t entry = {0};
     entry.length = (uint8_t)length;
-    if (length) {
+    if (length)
         memcpy(entry.data, value, length);
-    }
 
     const bool success = write_slot(slot, &entry);
     wipe(&entry, sizeof(entry));
@@ -76,10 +68,9 @@ static bool store_slot(uint8_t slot, const char *value, size_t length) {
 }
 
 // While protected, nothing is stored or erased: the only way out is secrets_erase_all().
-bool secrets_store(uint8_t slot, const char *value, size_t length) {
-    if (slot >= SECRETS_SLOT_COUNT || length > SECRETS_MAX_LENGTH || (length && !value) || secrets_is_protected()) {
+bool secrets_store(uint8_t slot, const char* value, size_t length) {
+    if (slot >= SECRETS_SLOT_COUNT || length > SECRETS_MAX_LENGTH || (length && !value) || secrets_is_protected())
         return false;
-    }
     return store_slot(slot, value, length);
 }
 
@@ -90,11 +81,9 @@ bool secrets_erase(uint8_t slot) {
 bool secrets_erase_all(void) {
     // Every slot is attempted, even after a failure. Protection is dropped only once every slot is gone.
     bool success = true;
-    for (uint8_t slot = 0; slot < SECRETS_SLOT_COUNT; ++slot) {
-        if (!store_slot(slot, NULL, 0)) {
+    for (uint8_t slot = 0; slot < SECRETS_SLOT_COUNT; ++slot)
+        if (!store_slot(slot, NULL, 0))
             success = false;
-        }
-    }
     secrets_reset();
     return success && write_guard_flag(false);
 }
@@ -106,15 +95,12 @@ bool secrets_is_present(uint8_t slot) {
     return present;
 }
 
-static bool is_playable(const secret_slot_t *entry) {
-    if (entry->length == 0 || entry->length > SECRETS_MAX_LENGTH) {
+static bool is_playable(const secret_slot_t* entry) {
+    if (entry->length == 0 || entry->length > SECRETS_MAX_LENGTH)
         return false;
-    }
-    for (uint8_t i = 0; i < entry->length; ++i) {
-        if (entry->data[i] < 0x20 || entry->data[i] > 0x7E) {
+    for (uint8_t i = 0; i < entry->length; ++i)
+        if (entry->data[i] < 0x20 || entry->data[i] > 0x7E)
             return false;
-        }
-    }
     return true;
 }
 
@@ -139,9 +125,8 @@ bool secrets_play(uint8_t slot) {
     clear_weak_mods();
     send_keyboard_report();
 
-    if (host_keyboard_led_state().caps_lock) {
+    if (host_keyboard_led_state().caps_lock)
         tap_code(KC_CAPS);
-    }
 
     send_string(text);
     wipe(text, sizeof(text));
@@ -155,19 +140,17 @@ bool secrets_play(uint8_t slot) {
     return true;
 }
 
-bool secrets_raw_hid_receive(uint8_t *data, uint8_t length) {
-    if (!data || length < 4 || memcmp(data, "SEC1", 4) != 0) {
+bool secrets_raw_hid_receive(uint8_t* data, uint8_t length) {
+    if (!data || length < 4 || memcmp(data, "SEC1", 4) != 0)
         return false;
-    }
 
     // The report is consumed here: wipe it on every path, so the secret does not linger in the caller's buffer.
-    const uint8_t slot   = length == SECRETS_REPORT_SIZE ? data[4] : 0;
-    const uint8_t size   = length == SECRETS_REPORT_SIZE ? data[5] : 0;
-    const bool    stored = length == SECRETS_REPORT_SIZE && secrets_store(slot, (const char *)(data + SECRETS_PAYLOAD_OFFSET), size);
+    const uint8_t slot = length == SECRETS_REPORT_SIZE ? data[4] : 0;
+    const uint8_t size = length == SECRETS_REPORT_SIZE ? data[5] : 0;
+    const bool stored = length == SECRETS_REPORT_SIZE && secrets_store(slot, (const char*)(data + SECRETS_PAYLOAD_OFFSET), size);
     wipe(data, length);
-    if (!stored) {
+    if (!stored)
         return true;
-    }
 
     uint8_t reply[SECRETS_REPORT_SIZE] = {'A', 'C', 'K', '1', slot};
     raw_hid_send(reply, sizeof(reply));
@@ -177,13 +160,22 @@ bool secrets_raw_hid_receive(uint8_t *data, uint8_t length) {
 // Explicit mapping: no assumption about the order or adjacency of the generated keycodes.
 // One case per slot: adding or removing a slot means updating this switch and qmk_module.json.
 _Static_assert(SECRETS_SLOT_COUNT == 4, "SECRETS_SLOT_COUNT must match the SECRETS_PLAY_* keycodes");
-static bool keycode_to_slot(uint16_t keycode, uint8_t *slot) {
+static bool keycode_to_slot(uint16_t keycode, uint8_t* slot) {
     switch (keycode) {
-        case SECRETS_PLAY_1: *slot = 0; return true;
-        case SECRETS_PLAY_2: *slot = 1; return true;
-        case SECRETS_PLAY_3: *slot = 2; return true;
-        case SECRETS_PLAY_4: *slot = 3; return true;
-        default:             return false;
+        case SECRETS_PLAY_1:
+            *slot = 0;
+            return true;
+        case SECRETS_PLAY_2:
+            *slot = 1;
+            return true;
+        case SECRETS_PLAY_3:
+            *slot = 2;
+            return true;
+        case SECRETS_PLAY_4:
+            *slot = 3;
+            return true;
+        default:
+            return false;
     }
 }
 
@@ -198,18 +190,20 @@ bool secrets_is_keycode(uint16_t keycode) {
 // After every character the end of the buffer is compared with slot 1: a match plays the requested
 // slot, so a typo needs no editing, just type the password again. Esc, Enter and the timeout give up.
 
-static uint8_t      guard_slot = GUARD_IDLE;
-static char         guard_buffer[SECRETS_MAX_LENGTH];
-static uint8_t      guard_head;  // next write position
-static uint8_t      guard_count; // characters in the buffer
-static uint32_t     guard_time;  // last key press
+static uint8_t guard_slot = GUARD_IDLE;
+static char guard_buffer[SECRETS_MAX_LENGTH];
+static uint8_t guard_head;                    // next write position
+static uint8_t guard_count;                   // characters in the buffer
+static uint32_t guard_time;                   // last key press
 static matrix_row_t guard_taken[MATRIX_ROWS]; // keys whose press was taken, so is their release
 
-__attribute__((weak)) void secrets_guard_event_user(secrets_guard_event_t event) {}
+__attribute__((weak)) void secrets_guard_event_user(secrets_guard_event_t event) {
+    (void)event;
+}
 
 static void guard_clear(void) {
     wipe(guard_buffer, sizeof(guard_buffer));
-    guard_head  = 0;
+    guard_head = 0;
     guard_count = 0;
 }
 
@@ -235,25 +229,22 @@ bool secrets_is_protected(void) {
 }
 
 bool secrets_lock(void) {
-    if (!secrets_is_present(GUARD_SLOT) || !write_guard_flag(true)) {
+    if (!secrets_is_present(GUARD_SLOT) || !write_guard_flag(true))
         return false;
-    }
     secrets_guard_event_user(SECRETS_GUARD_LOCKED);
     return true;
 }
 
 void secrets_reset(void) {
-    if (secrets_guard_is_active()) {
+    if (secrets_guard_is_active())
         guard_end(SECRETS_GUARD_CANCEL);
-    }
 }
 
 // Keys that keep working during password entry: modifiers (Shift is part of the password) and plain
 // layer keys (the play keys may sit on a layer). Tap-hold keys are taken: their tap would type.
 static bool guard_passes(uint16_t keycode) {
-    return IS_MODIFIER_KEYCODE(keycode) || IS_QK_MOMENTARY(keycode) || IS_QK_LAYER_MOD(keycode) || IS_QK_TO(keycode) ||
-           IS_QK_TOGGLE_LAYER(keycode) || IS_QK_ONE_SHOT_LAYER(keycode) || IS_QK_ONE_SHOT_MOD(keycode) ||
-           secrets_is_keycode(keycode);
+    return IS_MODIFIER_KEYCODE(keycode) || IS_QK_MOMENTARY(keycode) || IS_QK_LAYER_MOD(keycode) || IS_QK_TO(keycode) || IS_QK_TOGGLE_LAYER(keycode) || IS_QK_ONE_SHOT_LAYER(keycode) || IS_QK_ONE_SHOT_MOD(keycode) ||
+        secrets_is_keycode(keycode);
 }
 
 #define LUT_BIT(lut, c) ((pgm_read_byte(&(lut)[(c) / 8]) >> ((c) % 8)) & 0x01)
@@ -269,27 +260,23 @@ static char keypress_to_ascii(uint16_t keycode) {
         mods |= (key_mods & 0x10) ? (uint8_t)((key_mods & 0x0F) << 4) : (key_mods & 0x0F);
         keycode = QK_MODS_GET_BASIC_KEYCODE(keycode);
     }
-    if (keycode > 0xFF || (mods & (MOD_MASK_CTRL | MOD_MASK_GUI | MOD_BIT(KC_LEFT_ALT)))) {
+    if (keycode > 0xFF || (mods & (MOD_MASK_CTRL | MOD_MASK_GUI | MOD_BIT(KC_LEFT_ALT))))
         return 0;
-    }
 
     const bool shift = (mods & MOD_MASK_SHIFT) != 0;
     const bool altgr = (mods & MOD_BIT(KC_RIGHT_ALT)) != 0;
-    for (uint8_t c = 0x20; c <= 0x7E; ++c) {
-        if (pgm_read_byte(&ascii_to_keycode_lut[c]) == keycode && LUT_BIT(ascii_to_shift_lut, c) == shift &&
-            LUT_BIT(ascii_to_altgr_lut, c) == altgr) {
+    for (uint8_t c = 0x20; c <= 0x7E; ++c)
+        if (pgm_read_byte(&ascii_to_keycode_lut[c]) == keycode && LUT_BIT(ascii_to_shift_lut, c) == shift && LUT_BIT(ascii_to_altgr_lut, c) == altgr)
             return (char)c;
-        }
-    }
     return 0;
 }
 
 static bool guard_matches(void) {
     secret_slot_t password = {0};
-    bool          match    = read_slot(GUARD_SLOT, &password) && is_playable(&password) && guard_count >= password.length;
+    bool match = read_slot(GUARD_SLOT, &password) && is_playable(&password) && guard_count >= password.length;
     for (uint8_t i = 0; match && i < password.length; ++i) {
         const uint8_t pos = (guard_head + SECRETS_MAX_LENGTH - password.length + i) % SECRETS_MAX_LENGTH;
-        match             = guard_buffer[pos] == (char)password.data[i];
+        match = guard_buffer[pos] == (char)password.data[i];
     }
     wipe(&password, sizeof(password));
     return match;
@@ -306,14 +293,12 @@ static void guard_key(uint16_t keycode) {
     secrets_guard_event_user(SECRETS_GUARD_KEY);
 
     const char c = keypress_to_ascii(keycode);
-    if (!c) {
+    if (!c)
         return;
-    }
     guard_buffer[guard_head] = c;
-    guard_head               = (guard_head + 1) % SECRETS_MAX_LENGTH;
-    if (guard_count < SECRETS_MAX_LENGTH) {
+    guard_head = (guard_head + 1) % SECRETS_MAX_LENGTH;
+    if (guard_count < SECRETS_MAX_LENGTH)
         ++guard_count;
-    }
 
     if (guard_matches()) {
         const uint8_t slot = guard_slot;
@@ -322,15 +307,14 @@ static void guard_key(uint16_t keycode) {
     }
 }
 
-bool pre_process_record_secrets(uint16_t keycode, keyrecord_t *record) {
-    if (!pre_process_record_secrets_kb(keycode, record)) {
+bool pre_process_record_secrets(uint16_t keycode, keyrecord_t* record) {
+    if (!pre_process_record_secrets_kb(keycode, record))
         return false;
-    }
 
     // Combos and encoders have no matrix position: their press is taken, their release passes.
-    const keypos_t     key     = record->event.key;
-    const bool         tracked = key.row < MATRIX_ROWS && key.col < MATRIX_COLS;
-    const matrix_row_t bit     = tracked ? (matrix_row_t)1 << key.col : 0;
+    const keypos_t key = record->event.key;
+    const bool tracked = key.row < MATRIX_ROWS && key.col < MATRIX_COLS;
+    const matrix_row_t bit = tracked ? (matrix_row_t)1 << key.col : 0;
 
     if (!record->event.pressed) {
         if (tracked && (guard_taken[key.row] & bit)) {
@@ -340,13 +324,11 @@ bool pre_process_record_secrets(uint16_t keycode, keyrecord_t *record) {
         return true;
     }
 
-    if (!secrets_guard_is_active() || guard_passes(keycode)) {
+    if (!secrets_guard_is_active() || guard_passes(keycode))
         return true;
-    }
 
-    if (tracked) {
+    if (tracked)
         guard_taken[key.row] |= bit;
-    }
     guard_key(keycode);
     return false;
 }
@@ -354,42 +336,37 @@ bool pre_process_record_secrets(uint16_t keycode, keyrecord_t *record) {
 void housekeeping_task_secrets(void) {
     housekeeping_task_secrets_kb();
 
-    if (secrets_guard_is_active() && timer_elapsed32(guard_time) > SECRETS_GUARD_TIMEOUT_MS) {
+    if (secrets_guard_is_active() && timer_elapsed32(guard_time) > SECRETS_GUARD_TIMEOUT_MS)
         guard_end(SECRETS_GUARD_CANCEL);
-    }
 }
 
 // ---- Keycodes ----------------------------------------------------------------------------------
 
-bool process_record_secrets(uint16_t keycode, keyrecord_t *record) {
-    if (!process_record_secrets_kb(keycode, record)) {
+bool process_record_secrets(uint16_t keycode, keyrecord_t* record) {
+    if (!process_record_secrets_kb(keycode, record))
         return false;
-    }
 
     uint8_t slot;
     if (keycode_to_slot(keycode, &slot)) {
         if (record->event.pressed) {
             // A play key during password entry starts it again, for its own slot.
-            if (secrets_is_protected()) {
+            if (secrets_is_protected())
                 guard_start(slot);
-            } else {
+            else
                 secrets_play(slot);
-            }
         }
         return false;
     }
 
     if (keycode == SECRETS_LOCK) {
-        if (record->event.pressed) {
+        if (record->event.pressed)
             secrets_lock();
-        }
         return false;
     }
 
     if (keycode == SECRETS_ERASE_ALL) {
-        if (record->event.pressed) {
+        if (record->event.pressed)
             secrets_erase_all();
-        }
         return false;
     }
 
